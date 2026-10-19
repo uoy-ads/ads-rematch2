@@ -8,3 +8,6 @@
 
 # output from running planemo on the Galaxy tool wrappers
 **/tool_test_output.*
+
+# local Python virtual environment
+.venv/

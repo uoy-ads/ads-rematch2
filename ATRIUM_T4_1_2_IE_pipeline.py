@@ -39,9 +39,23 @@ def create_configured_pipeline(config: dict[str, Any]={}) -> Language:
     # these may be overriden by local files 
     vocab_folder = path.join(path.dirname(__file__),"vocabularies")
 
-    # merge passed values overriding defaults; 
+    # merge passed values overriding defaults;
     # create config object from merged values
-    cfg: dict = { **default_config, **config }
+    # (nested span_scorer and sec_scores are merged too, so partial
+    # overrides e.g. {"span_scorer": {"sig_score": 2.0}} keep other defaults)
+    user_scorer: dict = config.get("span_scorer", {})
+    cfg: dict = {
+        **default_config,
+        **config,
+        "span_scorer": {
+            **default_config["span_scorer"],
+            **user_scorer,
+            "sec_scores": {
+                **default_config["span_scorer"]["sec_scores"],
+                **user_scorer.get("sec_scores", {})
+            }
+        }
+    }
 
     # create pre-configured information extraction pipeline, then
     # add custom information extraction component(s) to the pipeline

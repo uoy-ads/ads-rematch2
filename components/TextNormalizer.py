@@ -184,12 +184,16 @@ class TextNormalizer(Pipe):
         # (to avoid performing unnecessary retokenization)
         if text == doc.text: return doc
                        
-        # disable pipeline components to prevent running after retokenization
-        disabled = self.nlp.select_pipes(disable=["ner", "text_normalizer"])
-        # newDoc = self.nlp.make_doc(text) # note: make_doc doesn't do lemmas or pos, only tokenisation
-        
-        # retokenize the cleaned text  
-        newDoc = self.nlp(text) 
+        # retokenize the cleaned text, then re-run only the components that
+        # came BEFORE this one (e.g. tok2vec when added before="tagger").
+        # The components after this one run on newDoc anyway once it is
+        # returned, so running the whole pipeline here (as previously) did
+        # all of their work twice. This also avoids select_pipes, which
+        # changed the shared pipeline for any other caller using it meanwhile.
+        newDoc = self.nlp.make_doc(text)
+        for _, component in self.nlp.pipeline:
+            if component is self: break
+            newDoc = component(newDoc)
 
         # ensure any doc-level extensions are carried over to the new doc       
         for ext_name, value in doc._.__dict__.items():
@@ -205,9 +209,7 @@ class TextNormalizer(Pipe):
         # ensure any user data is carried over to the new doc        
         newDoc.user_data = doc.user_data.copy()    
 
-         # re-enable any disabled components and return the new doc
-        disabled.restore()
-        return newDoc 
+        return newDoc
                 
 
 @Language.factory(
